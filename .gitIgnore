@@ -1,0 +1,60 @@
+
+# ==============================
+# Data
+# ==============================
+/data/
+*.tmp
+
+# ==============================
+# Python
+# ==============================
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# ==============================
+# C++ / CMake
+# ==============================
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# Compiled binaries
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+*.obj
+*.o
+*.pdb
+
+# ==============================
+# IDEs and editors
+# ==============================
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# ==============================
+# Operating systems
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# Logs
+# ==============================
+*.log

@@ -1,0 +1,93 @@
+
+cmake_minimum_required(VERSION 3.20)
+
+project(SingularityBacktester
+    VERSION 1.0.0
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Core library
+add_library(singularity_core
+    src/Portfolio.cpp
+    src/Market.cpp
+    src/Market_utility.cpp
+)
+
+target_include_directories(singularity_core
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# Main executable
+add_executable(backtester
+    src/main.cpp
+)
+
+# Copy market data into the executable directory
+add_custom_target(copy_market_data ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/data"
+        "${CMAKE_BINARY_DIR}/bin/data"
+    COMMENT "Copying market data files..."
+)
+
+target_link_libraries(backtester
+    PRIVATE
+        singularity_core
+)
+
+# Executable output and working directory
+set_target_properties(backtester PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
+# Compiler warnings
+if(MSVC)
+    target_compile_options(singularity_core PRIVATE /W4)
+    target_compile_options(backtester PRIVATE /W4)
+else()
+    target_compile_options(singularity_core PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(backtester PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Testing
+include(CTest)
+
+if(BUILD_TESTING)
+
+    include(FetchContent)
+
+    FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+
+    FetchContent_MakeAvailable(googletest)
+
+    add_executable(unit_tests
+        tests/Market/test_date.cpp
+    )
+
+    target_link_libraries(unit_tests
+        PRIVATE
+            singularity_core
+            GTest::gtest_main
+    )
+
+    if(MSVC)
+        target_compile_options(unit_tests PRIVATE /W4)
+    else()
+        target_compile_options(unit_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    include(GoogleTest)
+    gtest_discover_tests(unit_tests)
+
+endif()
