@@ -13,6 +13,21 @@
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <chrono>
+using Date = std::chrono::year_month_day;
+using Day = std::chrono::days;
+
+struct DayDate
+{
+    Day day;
+    Date date;
+
+    DayDate(const std::string &startDate, const std::string &date);
+
+    Date convertDate(const std::string &dateStr);
+
+    void display();
+};
 
 struct PriceRecord
 {
@@ -29,38 +44,35 @@ struct PriceRecord
     void display() const;
 };
 
-struct Date
-{
-    int Year;
-    int Month;
-    int Day;
-
-    Date(std::string date);
-
-    Date();
-
-    void display() const;
-};
-
 class Market
 {
 private:
-    Date startDate;
+    size_t startIndex;
+    size_t todayIndex;
 
-    Date today;
-
-    std::vector<Date> tradingDates;
+    std::vector<DayDate> tradingDates;
 
     std::unordered_map<std::string, std::vector<PriceRecord>> stocks;
 
 public:
+    std::unordered_map<std::string, std::span<const PriceRecord>> MarketHistory;
+    std::unordered_map<std::string, float> TodayPrices;
     // constructor goes through index file of stocks and loads the individual stock using loadStock().
     Market(const std::string fileName, std::string today, std::string startDate);
 
-    // show market;
-    void display();
-
     // NOTE :- Assuming all the files will have all the same dates
     // load one stock info
-    void loadStock(const std::string fileName, bool datesLoaded);
+    void loadStock(const std::string fileName, bool datesLoaded, const std::string start, const std::string today);
+
+    // set Market View
+    void setMarketHistory();
+    void setTodayPrices();
+
+    // display functions
+    // show market;
+    void display();
+    // show MarketView
+    void display_marketHistory();
+    // display today prices;
+    void display_todayPricses();
 };
