@@ -9,6 +9,5 @@ private:
     std::unordered_map<std::string, int> holdings;
 
     Portfolio(float initial_cash);
-
-    friend class bot;
+    friend class Engine;
 };

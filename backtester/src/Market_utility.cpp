@@ -1,20 +1,36 @@
 #include "Market.hpp"
 
-// Date default constructor
-Date::Date() : Year(0), Month(0), Day(0) {}
-
 // Date constructor
-Date::Date(std::string date)
+DayDate::DayDate(const std::string &startDate, const std::string &date)
 {
-    this->Year = std::stoi(date.substr(0, 4));
-    this->Month = std::stoi(date.substr(5, 2));
-    this->Day = std::stoi(date.substr(8, 2));
+    Date initial = this->convertDate(startDate);
+    this->date = this->convertDate(date);
+
+    this->day = std::chrono::sys_days{this->date} - std::chrono::sys_days{initial};
 }
 
-// print date
-void Date::display() const
+Date DayDate::convertDate(const std::string &dateStr)
 {
-    std::cout << this->Year << "/" << this->Month << "/" << this->Day << "\n";
+    int Year = std::stoi(dateStr.substr(0, 4));
+    int Month = std::stoi(dateStr.substr(5, 2));
+    int Day = std::stoi(dateStr.substr(8, 2));
+
+    Date date{
+        std::chrono::year{Year},
+        std::chrono::month{static_cast<unsigned>(Month)},
+        std::chrono::day{static_cast<unsigned>(Day)}};
+
+    if (!date.ok())
+        throw std::invalid_argument("Invalid date");
+
+    return date;
+}
+
+// display date
+void DayDate::display()
+{
+    std::cout << "Day:- " << this->day << " Date :- " << this->date.year() << "/"
+              << this->date.month() << "/" << this->date.day() << "\n";
 }
 
 // PriceRecord Constructor
