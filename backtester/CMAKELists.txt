@@ -20,6 +20,7 @@ add_library(singularity_core
     src/Engine.cpp
     src/Bot.cpp
     src/Strategy.cpp
+    src/Indicators.cpp
 )
 
 target_include_directories(singularity_core

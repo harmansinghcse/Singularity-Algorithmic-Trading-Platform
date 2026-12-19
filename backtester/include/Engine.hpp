@@ -11,6 +11,10 @@ private:
     std::unordered_map<std::string, float> TodayPrices;
 
 public:
+    // Engine constructor
+    Engine(std::unordered_map<std::string, std::span<const PriceRecord>> &MarketHistory,
+           std::unordered_map<std::string, float> &TodayPrices);
+
     // add new bots
     void addBot(const Bot &b);
 

@@ -18,14 +18,15 @@ struct order
 
 class Bot
 {
-private:
+public:
+    Bot(float initial_cash);
+
     Portfolio portfolio;
 
     std::vector<order> orders;
 
     Strategy *s;
 
-public:
     std::vector<order> &give_orders();
 
     Portfolio &give_portfolio();

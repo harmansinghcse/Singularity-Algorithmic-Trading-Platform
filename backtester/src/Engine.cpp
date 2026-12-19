@@ -1,5 +1,11 @@
 #include "Engine.hpp"
 
+// Engine constructor
+Engine::Engine(std::unordered_map<std::string, std::span<const PriceRecord>> &MarketHistory,
+               std::unordered_map<std::string, float> &TodayPrices) : MarketHistory(MarketHistory), TodayPrices(TodayPrices)
+{
+}
+
 void Engine::addBot(const Bot &b)
 {
     bots.emplace_back(b);
@@ -15,8 +21,9 @@ void Engine::runBots()
 
 void Engine::execute(Portfolio &p, const std::vector<order> &orders)
 {
-    // execute sell orders first
-    for (order o : orders)
+
+    // Execute sell orders first
+    for (const order &o : orders)
     {
         if (o.type == Type::SELL)
         {
@@ -26,12 +33,12 @@ void Engine::execute(Portfolio &p, const std::vector<order> &orders)
                 p.cash += o.amount * TodayPrices[o.name];
             }
             else
-                return;
+                continue;
         }
     }
 
-    // execute buy orders
-    for (order o : orders)
+    // Execute buy orders
+    for (const order &o : orders)
     {
         if (o.type == Type::BUY)
         {
@@ -41,7 +48,7 @@ void Engine::execute(Portfolio &p, const std::vector<order> &orders)
                 p.cash -= o.amount * TodayPrices[o.name];
             }
             else
-                return;
+                continue;
         }
     }
 }
