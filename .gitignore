@@ -1,0 +1,45 @@
+# PYTHON VIRTUAL ENVIRONMENTS
+.venv/
+venv/
+env/
+
+# PYTHON CACHE FILES
+__pycache__/
+*.py[cod]
+*$py.class
+
+# TESTING AND COVERAGE
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# PRIVATE PROJECT DATA
+# NEVER UPLOAD TO PUBLIC GITHUB
+data/
+reports/
+
+# SECRETS AND ENVIRONMENT VARIABLES
+.env
+.env.*
+!.env.example
+
+# PYTHON BUILD ARTIFACTS
+build/
+dist/
+*.egg-info/
+
+# EDITOR AND IDE FILES
+.vscode/
+.idea/
+
+# OPERATING SYSTEM FILES
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# TEMPORARY FILES AND LOGS
+*.tmp
+*.bak
+*.swp
+*.log
