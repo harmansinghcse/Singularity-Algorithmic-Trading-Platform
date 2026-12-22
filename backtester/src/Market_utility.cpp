@@ -11,9 +11,9 @@ DayDate::DayDate(const std::string &startDate, const std::string &date)
 
 Date DayDate::convertDate(const std::string &dateStr)
 {
-    int Year = std::stoi(dateStr.substr(0, 4));
-    int Month = std::stoi(dateStr.substr(5, 2));
-    int Day = std::stoi(dateStr.substr(8, 2));
+    int Year = std::stod(dateStr.substr(0, 4));
+    int Month = std::stod(dateStr.substr(5, 2));
+    int Day = std::stod(dateStr.substr(8, 2));
 
     Date date{
         std::chrono::year{Year},
@@ -36,11 +36,11 @@ void DayDate::display()
 // PriceRecord Constructor
 PriceRecord::PriceRecord(std::string Open, std::string High, std::string Low, std::string Close, std::string Volume)
 {
-    this->open = std::stoi(Open);
-    this->high = std::stoi(High);
-    this->low = std::stoi(Low);
-    this->close = std::stoi(Close);
-    this->volume = std::stoi(Volume);
+    this->open = std::stod(Open);
+    this->high = std::stod(High);
+    this->low = std::stod(Low);
+    this->close = std::stod(Close);
+    this->volume = std::stod(Volume);
 }
 
 // Print PriceRecord

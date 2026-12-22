@@ -1,7 +1,7 @@
 #include "Market.hpp"
 
 // Market Constructor
-Market::Market(const std::string fileName, std::string today, std::string startDate)
+Market::Market(const std::string fileName, std::string startDate, std::string today, std::string endDate)
 {
     bool datesLoaded = false;
 

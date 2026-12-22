@@ -58,7 +58,7 @@ public:
     std::unordered_map<std::string, std::span<const PriceRecord>> MarketHistory;
     std::unordered_map<std::string, float> TodayPrices;
     // constructor goes through index file of stocks and loads the individual stock using loadStock().
-    Market(const std::string fileName, std::string today, std::string startDate);
+    Market(const std::string fileName, std::string startDate, std::string today, std::string endDate);
 
     // NOTE :- Assuming all the files will have all the same dates
     // load one stock info
