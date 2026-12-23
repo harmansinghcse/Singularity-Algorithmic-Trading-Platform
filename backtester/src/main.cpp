@@ -1,39 +1,48 @@
 #include "Market.hpp"
-#include "Portfolio.hpp"
 #include "Engine.hpp"
 #include "Bot.hpp"
+#include "Portfolio.hpp"
+#include "Strategy.hpp"
+
+#include <iostream>
+#include <memory>
+#include <exception>
+#include <utility>
 
 int main()
 {
+    try
+    {
+        // Load market data
+        Market market(
+            "Stock",
+            "date",
+            "2020-01-01",
+            "2020-06-01",
+            "2020-12-31");
 
-    Market market("Stock", "2026-12-16", "2026-12-14");
-    market.display();
-    market.setMarketHistory();
-    std::cout << "\n\nMarket View";
-    market.setTodayPrices();
-    market.display_marketHistory();
+        // Create bot
+        Bot bot1("Bot_1", 100000.0f);
+        Bot bot2("Bot_2", 300000.0f);
 
-    Engine engine(market.MarketHistory, market.TodayPrices);
+        // Attach strategy
+        bot1.setStrategy(std::make_unique<SMAStrategy>());
+        bot2.setStrategy(std::make_unique<EMAStrategy>());
 
-    // Create a portfolio with initial cash
-    Bot b(10000.0f);
+        // Add bot to market
+        market.addBot(std::move(bot1));
+        market.addBot(std::move(bot2));
 
-    // Create dummy orders
-    std::vector<order>
-        orders;
+        // Run simulation and export results
+        market.startSimulation();
 
-    orders.push_back({"RELIANCE", 10, Type::BUY});
-    orders.push_back({"MRF", 5, Type::BUY});
-    orders.push_back({"MRF", 3, Type::SELL});
-
-    b.orders = orders;
-
-    // Create engine
-
-    // Test execution
-    b.portfolio.display_portfolio();
-    engine.execute(b.give_portfolio(), b.give_orders());
-    b.portfolio.display_portfolio();
+        std::cout << "\nProgram completed successfully.\n";
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Error: " << e.what() << '\n';
+        return 1;
+    }
 
     return 0;
 }
