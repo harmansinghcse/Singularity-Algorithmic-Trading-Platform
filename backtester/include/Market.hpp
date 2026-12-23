@@ -57,6 +57,8 @@ private:
     size_t startIndex = 0;
     size_t todayIndex = 0;
 
+    size_t simulationStartIndex = 0;
+
     std::vector<DayDate> tradingDates;
 
     std::unordered_map<std::string, std::vector<PriceRecord>> stocks;

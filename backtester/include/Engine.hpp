@@ -29,4 +29,9 @@ public:
         const Date date,
         const std::unordered_map<std::string, std::span<const PriceRecord>> &MarketHistory,
         const std::unordered_map<std::string, float> &TodayPrices);
+
+    void saveResults(
+        const std::unordered_map<std::string, std::vector<PriceRecord>> &stocks,
+        const std::vector<DayDate> &tradingDates,
+        int simulationStartIndex);
 };

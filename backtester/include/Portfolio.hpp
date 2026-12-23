@@ -1,8 +1,8 @@
 #pragma once
 
-#include <unordered_map>
+#include <chrono>
 #include <string>
-#include <iostream>
+#include <unordered_map>
 #include <vector>
 
 using Date = std::chrono::year_month_day;
@@ -21,8 +21,15 @@ struct PortfolioSnapshot
     snapShotType type;
     float cash;
     std::unordered_map<std::string, int> holdings;
+    float totalValue;
 
-    PortfolioSnapshot(Day, Date, snapShotType, float, std::unordered_map<std::string, int>);
+    PortfolioSnapshot(
+        Day day,
+        Date date,
+        snapShotType type,
+        float cash,
+        std::unordered_map<std::string, int> holdings,
+        float totalValue);
 };
 
 class Portfolio

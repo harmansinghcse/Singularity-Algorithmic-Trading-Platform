@@ -1,29 +1,48 @@
 #include "Market.hpp"
+#include "Engine.hpp"
 #include "Bot.hpp"
+#include "Portfolio.hpp"
 #include "Strategy.hpp"
 
+#include <iostream>
 #include <memory>
+#include <exception>
 #include <utility>
 
 int main()
 {
-    Market market(
-        "Stock",
-        "date",
-        "2020-01-01",
-        "2020-06-01",
-        "2020-12-31");
+    try
+    {
+        // Load market data
+        Market market(
+            "Stock",
+            "date",
+            "2020-01-01",
+            "2020-06-01",
+            "2020-12-31");
 
-    Bot b1(10000.0f);
-    b1.s = std::make_unique<SMAStrategy>();
+        // Create bot
+        Bot bot1("Bot_1", 100000.0f);
+        Bot bot2("Bot_2", 300000.0f);
 
-    Bot b2(10000.0f);
-    b2.s = std::make_unique<RSIStrategy>();
+        // Attach strategy
+        bot1.setStrategy(std::make_unique<SMAStrategy>());
+        bot2.setStrategy(std::make_unique<EMAStrategy>());
 
-    market.addBot(std::move(b1));
-    market.addBot(std::move(b2));
+        // Add bot to market
+        market.addBot(std::move(bot1));
+        market.addBot(std::move(bot2));
 
-    market.startSimulation();
+        // Run simulation and export results
+        market.startSimulation();
+
+        std::cout << "\nProgram completed successfully.\n";
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Error: " << e.what() << '\n';
+        return 1;
+    }
 
     return 0;
 }

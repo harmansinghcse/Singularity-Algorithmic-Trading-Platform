@@ -1,4 +1,3 @@
-
 #include "Market.hpp"
 #include "Engine.hpp"
 #include "Bot.hpp"
@@ -47,24 +46,34 @@ void Market::startSimulation()
         tradingDates.at(todayIndex).display();
         std::cout << "================================\n";
 
-        // Publish current market data
+        std::cout << "Setting market history...\n";
         setMarketHistory();
+
+        std::cout << "Setting today's prices...\n";
         setTodayPrices();
 
-        // Run all bots
-        engine->runBots(MarketHistory, TodayPrices);
+        std::cout << "Running bots...\n";
 
-        // Stop at final simulation date
+        engine->runBots(
+            tradingDates[todayIndex].day,
+            tradingDates[todayIndex].date,
+            MarketHistory,
+            TodayPrices);
+
+        std::cout << "Bots completed successfully.\n";
+
         if (todayIndex + 1 >= tradingDates.size())
             break;
 
-        // Advance to next day
         passDay();
     }
 
     std::cout << "\nSimulation completed.\n";
-}
 
+    engine->saveResults(stocks, tradingDates, simulationStartIndex);
+
+    std::cout << "Portfolio results exported.\n";
+}
 // Parse stocks file
 void Market::parseStockFile(
     const std::string fileName,
@@ -181,7 +190,10 @@ void Market::loadDates(
         tradingDates.emplace_back(DayDate(startDate, line));
 
         if (line == today)
+        {
             todayIndex = tradingDates.size() - 1;
+            simulationStartIndex = todayIndex;
+        }
 
         if (line == endDate)
             break;

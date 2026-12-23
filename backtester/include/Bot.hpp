@@ -9,8 +9,12 @@
 
 class Bot
 {
+
+private:
+    std::string name;
+
 public:
-    Bot(float initial_cash);
+    Bot(std::string name, float initial_cash);
 
     Portfolio portfolio;
 
@@ -25,4 +29,10 @@ public:
     std::vector<order> &give_orders();
 
     Portfolio &give_portfolio();
+
+    std::string getStrategyName() const;
+
+    void setStrategy(std::unique_ptr<Strategy> strategy);
+
+    std::string getName() const;
 };

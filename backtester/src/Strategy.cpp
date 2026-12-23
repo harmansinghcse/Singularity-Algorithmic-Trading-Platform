@@ -143,3 +143,17 @@ std::vector<order> RSIStrategy::makeDecision(
 
     return result;
 }
+
+// get name
+std::string SMAStrategy::getName() const
+{
+    return "SMA Strategy";
+}
+std::string EMAStrategy::getName() const
+{
+    return "EMA Strategy";
+}
+std::string RSIStrategy::getName() const
+{
+    return "RSI Strategy";
+}
