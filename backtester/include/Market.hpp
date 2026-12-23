@@ -6,6 +6,7 @@
 // Date Format :- YEAR/MONTH/DAY
 
 #pragma once
+
 #include <unordered_map>
 #include <vector>
 #include <string>
@@ -14,8 +15,14 @@
 #include <sstream>
 #include <filesystem>
 #include <chrono>
+#include <span>
+#include <memory>
+
 using Date = std::chrono::year_month_day;
 using Day = std::chrono::days;
+
+class Engine;
+class Bot;
 
 struct DayDate
 {
@@ -47,32 +54,63 @@ struct PriceRecord
 class Market
 {
 private:
-    size_t startIndex;
-    size_t todayIndex;
+    size_t startIndex = 0;
+    size_t todayIndex = 0;
 
     std::vector<DayDate> tradingDates;
 
     std::unordered_map<std::string, std::vector<PriceRecord>> stocks;
 
+    // Market owns the Engine
+    std::unique_ptr<Engine> engine;
+
 public:
     std::unordered_map<std::string, std::span<const PriceRecord>> MarketHistory;
     std::unordered_map<std::string, float> TodayPrices;
-    // constructor goes through index file of stocks and loads the individual stock using loadStock().
-    Market(const std::string fileName, std::string startDate, std::string today, std::string endDate);
 
-    // NOTE :- Assuming all the files will have all the same dates
-    // load one stock info
-    void loadStock(const std::string fileName, bool datesLoaded, const std::string start, const std::string today);
+    Market(
+        const std::string fileName,
+        const std::string dateFile,
+        std::string startDate,
+        std::string today,
+        std::string endDate);
 
-    // set Market View
+    ~Market();
+
+    // Bot management
+    void addBot(Bot b);
+
+    // Start simulation
+    void startSimulation();
+
+    // Parse stocks file
+    void parseStockFile(
+        const std::string fileName,
+        const std::string start,
+        const std::string endDate);
+
+    // Load one stock
+    void loadStock(
+        const std::string fileName,
+        const std::string start,
+        const std::string endDate);
+
+    // Load dates
+    void loadDates(
+        const std::string dateFile,
+        const std::string startDate,
+        const std::string today,
+        const std::string endDate);
+
+    // Set Market View
     void setMarketHistory();
     void setTodayPrices();
 
-    // display functions
-    // show market;
+    // Display functions
     void display();
-    // show MarketView
     void display_marketHistory();
-    // display today prices;
     void display_todayPricses();
+
+    // Advance simulation day
+    void passDay();
 };

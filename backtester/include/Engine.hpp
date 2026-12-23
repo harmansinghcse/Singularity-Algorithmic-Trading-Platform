@@ -1,26 +1,29 @@
 #pragma once
+
 #include "Bot.hpp"
 #include "Market.hpp"
+
+#include <unordered_map>
+#include <string>
+#include <vector>
+#include <span>
 
 class Engine
 {
 private:
     std::vector<Bot> bots;
 
-    std::unordered_map<std::string, std::span<const PriceRecord>> MarketHistory;
-    std::unordered_map<std::string, float> TodayPrices;
+    void execute(
+        Portfolio &p,
+        const std::vector<order> &orders,
+        const std::unordered_map<std::string, float> &TodayPrices);
 
 public:
-    // Engine constructor
-    Engine(std::unordered_map<std::string, std::span<const PriceRecord>> &MarketHistory,
-           std::unordered_map<std::string, float> &TodayPrices);
+    Engine() = default;
 
-    // add new bots
-    void addBot(const Bot &b);
+    void addBot(Bot b);
 
-    // make bots work on data
-    void runBots();
-
-    // get orders and portfolio and exectute accordingly
-    void execute(Portfolio &p, const std::vector<order> &orders);
+    void runBots(
+        const std::unordered_map<std::string, std::span<const PriceRecord>> &MarketHistory,
+        const std::unordered_map<std::string, float> &TodayPrices);
 };

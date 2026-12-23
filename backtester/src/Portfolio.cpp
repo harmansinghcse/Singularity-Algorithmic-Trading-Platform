@@ -10,3 +10,15 @@ void Portfolio::display_portfolio()
         std::cout << name << " :- " << amount << "\n";
     }
 }
+
+void Portfolio::setHistory(float totalValue)
+{
+    history.push_back({cash,
+                       holdings,
+                       totalValue});
+}
+
+const std::unordered_map<std::string, int> &Portfolio::getHoldings() const
+{
+    return holdings;
+}

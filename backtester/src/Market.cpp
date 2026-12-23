@@ -1,10 +1,76 @@
+
 #include "Market.hpp"
+#include "Engine.hpp"
+#include "Bot.hpp"
+
+#include <memory>
+#include <utility>
 
 // Market Constructor
-Market::Market(const std::string fileName, std::string startDate, std::string today, std::string endDate)
+Market::Market(
+    const std::string fileName,
+    const std::string dateFile,
+    std::string startDate,
+    std::string today,
+    std::string endDate)
 {
-    bool datesLoaded = false;
+    loadDates(dateFile, startDate, today, endDate);
 
+    parseStockFile(fileName, startDate, endDate);
+
+    // Market owns Engine
+    engine = std::make_unique<Engine>();
+}
+
+// Destructor
+Market::~Market() = default;
+
+// Add Bot
+void Market::addBot(Bot b)
+{
+    engine->addBot(std::move(b));
+}
+
+// Start Simulation
+void Market::startSimulation()
+{
+    if (tradingDates.empty())
+    {
+        std::cerr << "No trading dates loaded.\n";
+        return;
+    }
+
+    while (true)
+    {
+        std::cout << "\n================================\n";
+        std::cout << "SIMULATION DAY: ";
+        tradingDates.at(todayIndex).display();
+        std::cout << "================================\n";
+
+        // Publish current market data
+        setMarketHistory();
+        setTodayPrices();
+
+        // Run all bots
+        engine->runBots(MarketHistory, TodayPrices);
+
+        // Stop at final simulation date
+        if (todayIndex + 1 >= tradingDates.size())
+            break;
+
+        // Advance to next day
+        passDay();
+    }
+
+    std::cout << "\nSimulation completed.\n";
+}
+
+// Parse stocks file
+void Market::parseStockFile(
+    const std::string fileName,
+    const std::string start,
+    const std::string endDate)
+{
     std::filesystem::path filePath =
         std::filesystem::path("data") / (fileName + ".csv");
 
@@ -20,14 +86,15 @@ Market::Market(const std::string fileName, std::string startDate, std::string to
 
     while (std::getline(file, line))
     {
-        this->loadStock(line, datesLoaded, startDate, today);
-        datesLoaded = true;
+        loadStock(line, start, endDate);
     }
-    this->startIndex = 0;
 }
 
-// loadStock()
-void Market::loadStock(const std::string fileName, bool datesLoaded, const std::string start, const std::string today)
+// Load one stock
+void Market::loadStock(
+    const std::string fileName,
+    const std::string startDate,
+    const std::string endDate)
 {
     std::filesystem::path filePath =
         std::filesystem::path("data") / (fileName + ".csv");
@@ -45,6 +112,8 @@ void Market::loadStock(const std::string fileName, bool datesLoaded, const std::
     // Skip CSV header
     std::getline(file, line);
 
+    bool startFound = false;
+
     while (std::getline(file, line))
     {
         std::stringstream ss(line);
@@ -58,104 +127,135 @@ void Market::loadStock(const std::string fileName, bool datesLoaded, const std::
         std::getline(ss, close, ',');
         std::getline(ss, volume, ',');
 
-        if (!datesLoaded)
+        if (!startFound)
         {
-            tradingDates.emplace_back(DayDate(start, date));
-            if (date == today)
-                this->todayIndex = tradingDates.size() - 1;
+            if (date != startDate)
+                continue;
+
+            startFound = true;
         }
 
         stocks[fileName].emplace_back(
             open, high, low, close, volume);
+
+        if (date == endDate)
+            break;
     }
 }
 
-// market display
-void Market::display()
+// Load trading dates
+void Market::loadDates(
+    const std::string dateFile,
+    std::string startDate,
+    std::string today,
+    std::string endDate)
 {
+    std::filesystem::path filePath =
+        std::filesystem::path("data") / (dateFile + ".csv");
 
-    std::cout << "Start Date :- ";
-    this->tradingDates[startIndex].display();
+    std::ifstream file(filePath);
 
-    std::cout << "Today Date :- ";
-    this->tradingDates[todayIndex].display();
-    std::cout << "\n";
-
-    std::cout << "Trading Dates :- \n";
-    for (DayDate d : tradingDates)
+    if (!file.is_open())
     {
-        d.display();
+        std::cerr << "Failed to open " << dateFile << ".\n";
+        return;
     }
 
-    for (const auto &[name, stock] : stocks)
+    std::string line;
+    bool startFound = false;
+
+    // Skip header
+    std::getline(file, line);
+
+    while (std::getline(file, line))
     {
-        // Use size_t instead of int to match vector.size() and avoid compiler warnings
-        for (size_t i = 0; i < stock.size(); i++)
+        if (!startFound)
         {
-            std::cout << name << ":-  ";
-            std::cout << " ";
-            stock[i].display(); // Changed '->' to '.'
+            if (line != startDate)
+                continue;
+
+            startFound = true;
+            startIndex = 0;
         }
-        std::cout << "\n";
+
+        tradingDates.emplace_back(DayDate(startDate, line));
+
+        if (line == today)
+            todayIndex = tradingDates.size() - 1;
+
+        if (line == endDate)
+            break;
     }
 }
 
-// MarketView display
-void Market::display_marketHistory()
-{
-
-    std::cout << "Start Date :- ";
-    this->tradingDates[startIndex].display();
-
-    std::cout << "Today Date :- ";
-    this->tradingDates[todayIndex].display();
-    std::cout << "\n";
-
-    // std::cout << "Trading Dates :- \n";
-    // for (DayDate d : tradingDates)
-    // {
-    //     d.display();
-    // }
-
-    for (const auto &[name, stock] : MarketHistory)
-    {
-        // Use size_t instead of int to match vector.size() and avoid compiler warnings
-        for (size_t i = 0; i < stock.size(); i++)
-        {
-            std::cout << name << ":-  ";
-            tradingDates.at(i).display();
-            std::cout << " ";
-            stock[i].display();
-        }
-        std::cout << "\n";
-    }
-}
-
-// display today prices
-void Market::display_todayPricses()
-{
-    for (const auto &[name, price] : TodayPrices)
-    {
-        std::cout << name << " :- " << price << " \n";
-    }
-}
-
-// set MarketView
+// Set Market History
 void Market::setMarketHistory()
 {
     for (const auto &[name, stock] : stocks)
     {
         MarketHistory[name] = std::span<const PriceRecord>(
-            stock.data() + startIndex,
-            todayIndex - startIndex);
+            stock.data(),
+            todayIndex + 1);
     }
 }
 
-// set today prices
+// Set Today's Prices
 void Market::setTodayPrices()
 {
     for (const auto &[name, stock] : stocks)
     {
         TodayPrices[name] = stock.at(todayIndex).open;
     }
+}
+
+// Display complete market
+void Market::display()
+{
+    for (const auto &[name, stock] : stocks)
+    {
+        std::cout << name << " :- \n";
+
+        for (size_t i = 0; i < stock.size(); i++)
+        {
+            tradingDates.at(i).display();
+            stock.at(i).display();
+        }
+    }
+}
+
+// Display Market History
+void Market::display_marketHistory()
+{
+    for (const auto &[name, stock] : stocks)
+    {
+        std::cout << "start\n";
+        tradingDates.at(startIndex).display();
+
+        std::cout << "end\n";
+        tradingDates.at(todayIndex).display();
+
+        std::cout << name << " :- \n";
+
+        for (size_t i = startIndex; i <= todayIndex; i++)
+        {
+            tradingDates.at(i).display();
+            stock.at(i).display();
+        }
+    }
+}
+
+// Display Today's Prices
+void Market::display_todayPricses()
+{
+    for (const auto &[name, price] : TodayPrices)
+    {
+        std::cout << name << " :- " << price << "\n";
+    }
+}
+
+// Advance simulation day
+void Market::passDay()
+{
+    if (todayIndex + 1 < tradingDates.size())
+        todayIndex++;
 }
