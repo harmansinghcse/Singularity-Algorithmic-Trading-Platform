@@ -11,14 +11,26 @@ void Portfolio::display_portfolio()
     }
 }
 
-void Portfolio::setHistory(float totalValue)
+void Portfolio::setHistory(Day day, Date date, snapShotType type)
 {
-    history.push_back({cash,
-                       holdings,
-                       totalValue});
+    history.emplace_back(PortfolioSnapshot(day, date, type, cash, holdings))
 }
 
 const std::unordered_map<std::string, int> &Portfolio::getHoldings() const
 {
     return holdings;
+}
+
+PortfolioSnapshot::PortfolioSnapshot(
+    Day day,
+    Date date,
+    snapShotType type,
+    float cash,
+    std::unordered_map<std::string, int> holdings)
+    : day(day),
+      date(date),
+      type(type),
+      cash(cash),
+      holdings(std::move(holdings))
+{
 }

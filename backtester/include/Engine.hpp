@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <span>
+#include <Portfolio.hpp>
 
 class Engine
 {
@@ -24,6 +25,8 @@ public:
     void addBot(Bot b);
 
     void runBots(
+        const Day day,
+        const Date date,
         const std::unordered_map<std::string, std::span<const PriceRecord>> &MarketHistory,
         const std::unordered_map<std::string, float> &TodayPrices);
 };

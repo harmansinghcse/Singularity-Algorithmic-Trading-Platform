@@ -5,11 +5,24 @@
 #include <iostream>
 #include <vector>
 
+using Date = std::chrono::year_month_day;
+using Day = std::chrono::days;
+
+enum class snapShotType
+{
+    PRE_TRADE = 0,
+    POST_TRADE = 1
+};
+
 struct PortfolioSnapshot
 {
+    Day day;
+    Date date;
+    snapShotType type;
     float cash;
     std::unordered_map<std::string, int> holdings;
-    float totalValue;
+
+    PortfolioSnapshot(Day, Date, snapShotType, float, std::unordered_map<std::string, int>);
 };
 
 class Portfolio
@@ -26,7 +39,7 @@ private:
 public:
     Portfolio(float initial_cash);
 
-    void setHistory(float totalValue);
+    void setHistory(Day day, Date date, snapShotType type);
 
     void display_portfolio();
 
