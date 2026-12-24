@@ -1,18 +1,25 @@
-﻿"""
+﻿
+"""
 Purpose:
-    Calculate portfolio performance metrics from backtester output.
+    Calculate portfolio performance and risk metrics from backtester output.
 
 Input:
     A pandas DataFrame containing portfolio.csv records.
 
 Important:
-    Only POST_TRADE snapshots are used for daily performance.
-    The original backtester CSV files are never modified.
+    - Only POST_TRADE snapshots are used for daily performance.
+    - Original backtester CSV files are never modified.
 
 Assumptions:
-    - 252 trading days per year for annualisation.
+    - 252 trading periods per year by default.
     - Annual risk-free rate defaults to zero.
     - Portfolio values must be positive and finite.
+    - Daily volatility uses sample standard deviation.
+    - Downside deviation uses the root mean square of negative
+      daily excess returns, with all return periods in the denominator.
+    - Sortino uses annualised average excess return divided by
+      annualised downside deviation.
+    - Calmar uses annualised return divided by absolute maximum drawdown.
 """
 
 import math
@@ -81,14 +88,17 @@ def _prepare_post_trade_data(portfolio_data):
 
 def calculate_daily_returns(portfolio_data):
     """
-    Calculate daily percentage returns from POST_TRADE valuations.
+    Calculate daily and cumulative returns from POST_TRADE valuations.
 
-    Formula:
+    Formulas:
         Daily Return = (Current Value / Previous Value) - 1
 
+        Cumulative Return = Product(1 + daily returns) - 1
+
     Returns:
-        DataFrame containing Date, TotalValue and DailyReturn.
-        The first date has no daily return and is excluded.
+        DataFrame containing Date, TotalValue, DailyReturn
+        and CumulativeReturn. The first valuation is excluded
+        because it has no previous valuation for comparison.
     """
 
     data = _prepare_post_trade_data(portfolio_data)
@@ -96,9 +106,18 @@ def calculate_daily_returns(portfolio_data):
     if len(data) < 2:
         raise ValueError("At least two trading days are required.")
 
+    # Calculate each day's return relative to the previous valuation.
     data["DailyReturn"] = data["TotalValue"].pct_change()
 
-    return data.dropna(subset=["DailyReturn"]).reset_index(drop=True)
+    # Compound daily returns. The first value remains NaN because
+    # the first valuation has no corresponding daily return.
+    data["CumulativeReturn"] = (
+        (1 + data["DailyReturn"]).cumprod() - 1
+    )
+
+    return data.dropna(
+        subset=["DailyReturn"]
+    ).reset_index(drop=True)
 
 
 def calculate_performance_metrics(
@@ -107,7 +126,7 @@ def calculate_performance_metrics(
     periods_per_year=252
 ):
     """
-    Calculate key performance and risk-adjusted return statistics.
+    Calculate portfolio performance and risk statistics.
 
     Args:
         portfolio_data:
@@ -121,14 +140,38 @@ def calculate_performance_metrics(
             Number of trading periods used for annualisation.
 
     Returns:
-        Dictionary containing portfolio performance statistics.
+        Dictionary containing return, volatility, drawdown,
+        Sharpe, Sortino and Calmar statistics.
+
+    Notes:
+        - Annualised return uses compounded portfolio growth.
+        - Sharpe uses average daily excess return divided by
+          sample daily volatility, annualised by sqrt(periods).
+        - Downside deviation measures negative excess returns.
+        - Sortino is undefined when downside deviation is zero.
+        - Calmar is undefined when maximum drawdown is zero.
     """
 
-    if not math.isfinite(risk_free_rate) or risk_free_rate <= -1:
-        raise ValueError("Risk-free rate must be finite and greater than -1.")
+    # Validate the risk-free rate.
+    if (
+        isinstance(risk_free_rate, bool)
+        or not isinstance(risk_free_rate, (int, float))
+        or not math.isfinite(risk_free_rate)
+        or risk_free_rate <= -1
+    ):
+        raise ValueError(
+            "Risk-free rate must be finite and greater than -1."
+        )
 
-    if not isinstance(periods_per_year, int) or periods_per_year <= 0:
-        raise ValueError("periods_per_year must be a positive integer.")
+    # Validate annualisation periods.
+    if (
+        not isinstance(periods_per_year, int)
+        or isinstance(periods_per_year, bool)
+        or periods_per_year <= 0
+    ):
+        raise ValueError(
+            "periods_per_year must be a positive integer."
+        )
 
     data = _prepare_post_trade_data(portfolio_data)
 
@@ -141,27 +184,35 @@ def calculate_performance_metrics(
     initial_value = float(data["TotalValue"].iloc[0])
     final_value = float(data["TotalValue"].iloc[-1])
 
+    # Overall portfolio return over the observed period.
     total_return = (final_value / initial_value) - 1
 
-    # Annualise the observed return using the number of return intervals.
+    # Number of actual return intervals, excluding the initial valuation.
     return_periods = len(daily_returns)
 
+    # Annualise compounded portfolio growth.
     annualised_return = (
         (final_value / initial_value)
         ** (periods_per_year / return_periods)
     ) - 1
 
-    # Sample standard deviation, annualised using the trading-day convention.
+    # Calculate daily and annualised volatility.
     daily_volatility = float(daily_returns.std(ddof=1))
-    annualised_volatility = daily_volatility * math.sqrt(periods_per_year)
+
+    annualised_volatility = (
+        daily_volatility * math.sqrt(periods_per_year)
+    )
 
     # Convert annual risk-free rate into an equivalent daily rate.
     daily_risk_free_rate = (
         (1 + risk_free_rate) ** (1 / periods_per_year)
     ) - 1
 
+    # Daily excess returns are used for Sharpe and Sortino.
     excess_returns = daily_returns - daily_risk_free_rate
 
+    # Sharpe Ratio:
+    # Annualised average excess return / annualised volatility.
     if daily_volatility == 0:
         sharpe_ratio = None
     else:
@@ -170,28 +221,88 @@ def calculate_performance_metrics(
             / daily_volatility
         ) * math.sqrt(periods_per_year)
 
+    # Downside Deviation:
+    # Only negative excess returns contribute to downside risk.
+    # Zero and positive excess returns contribute zero.
+    negative_excess_returns = excess_returns.clip(upper=0)
+
+    daily_downside_deviation = math.sqrt(
+        float((negative_excess_returns ** 2).mean())
+    )
+
+    annualised_downside_deviation = (
+        daily_downside_deviation * math.sqrt(periods_per_year)
+    )
+
+    # Sortino Ratio:
+    # Annualised average excess return / annualised downside deviation.
+    if daily_downside_deviation == 0:
+        sortino_ratio = None
+    else:
+        sortino_ratio = (
+            float(excess_returns.mean())
+            / daily_downside_deviation
+        ) * math.sqrt(periods_per_year)
+
     # Calculate drawdown relative to the running portfolio peak.
     running_peak = data["TotalValue"].cummax()
-    drawdowns = (data["TotalValue"] / running_peak) - 1
+
+    drawdowns = (
+        data["TotalValue"] / running_peak
+    ) - 1
 
     maximum_drawdown = float(drawdowns.min())
 
+    # Calmar Ratio:
+    # Annualised return divided by absolute maximum drawdown.
+    if maximum_drawdown == 0:
+        calmar_ratio = None
+    else:
+        calmar_ratio = (
+            annualised_return / abs(maximum_drawdown)
+        )
+
+    # Calculate daily consistency statistics.
     winning_days = int((daily_returns > 0).sum())
     losing_days = int((daily_returns < 0).sum())
     unchanged_days = int((daily_returns == 0).sum())
 
+    best_daily_return = float(daily_returns.max())
+    worst_daily_return = float(daily_returns.min())
+    average_daily_return = float(daily_returns.mean())
+
+    cumulative_return = float(
+        daily_data["CumulativeReturn"].iloc[-1]
+    )
+
     return {
         "start_date": data["Date"].iloc[0].strftime("%Y-%m-%d"),
         "end_date": data["Date"].iloc[-1].strftime("%Y-%m-%d"),
+
         "trading_days": len(data),
+        "return_periods": return_periods,
+
         "initial_value": initial_value,
         "final_value": final_value,
         "profit_loss": final_value - initial_value,
+
         "total_return": total_return,
+        "cumulative_return": cumulative_return,
+        "average_daily_return": average_daily_return,
+        "best_daily_return": best_daily_return,
+        "worst_daily_return": worst_daily_return,
+
         "annualised_return": annualised_return,
         "annualised_volatility": annualised_volatility,
         "sharpe_ratio": sharpe_ratio,
+
+        "daily_downside_deviation": daily_downside_deviation,
+        "annualised_downside_deviation": annualised_downside_deviation,
+        "sortino_ratio": sortino_ratio,
+
         "maximum_drawdown": maximum_drawdown,
+        "calmar_ratio": calmar_ratio,
+
         "winning_days": winning_days,
         "losing_days": losing_days,
         "unchanged_days": unchanged_days,

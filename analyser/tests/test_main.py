@@ -18,41 +18,85 @@ import pytest
 import analyser.main as analyser_main
 
 
-def create_sample_bot(results_dir, bot_name, starting_capital=100000):
-    """
-    Create a temporary bot folder and a small valid portfolio CSV.
 
-    Each portfolio contains three trading dates with PRE_TRADE and
-    POST_TRADE snapshots, matching the C++ backtester export format.
+def create_sample_bot(results_dir, bot_name, starting_capital):
+    """
+    Create a temporary bot export for automated testing.
+
+    Each sample bot receives:
+        - metadata.json with a unique bot ID and strategy name.
+        - portfolio.csv with PRE_TRADE and POST_TRADE snapshots.
+
+    This mirrors the input structure exported by the C++ backtester.
     """
     bot_dir = results_dir / bot_name
-    bot_dir.mkdir(parents=True)
+    bot_dir.mkdir(parents=True, exist_ok=True)
 
-    records = []
+    # Extract the numeric suffix to create a unique test bot ID.
+    bot_id = int(bot_name.split("_")[-1])
 
-    # Slightly different portfolio values make each bot distinguishable.
-    values = [
-        starting_capital,
-        starting_capital + 100,
-        starting_capital + 50,
-    ]
+    # Create metadata matching the production backtester contract.
+    metadata = {
+        "bot_id": bot_id,
+        "bot_name": bot_name,
+        "strategy": f"Test Strategy {bot_id}",
+    }
 
-    for date, value in zip(
-        ["2020-06-01", "2020-06-02", "2020-06-03"],
-        values
-    ):
-        # Both snapshots are included to match the real export structure.
-        for snapshot in ["PRE_TRADE", "POST_TRADE"]:
-            records.append({
-                "Date": date,
-                "Snapshot": snapshot,
-                "Cash": value,
-                "TotalValue": value,
-                "Holdings": "",
-            })
+    with (bot_dir / "metadata.json").open(
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(metadata, file, indent=4)
 
-    portfolio = pd.DataFrame(records)
-    portfolio.to_csv(bot_dir / "portfolio.csv", index=False)
+    # Create representative portfolio snapshots.
+    portfolio_data = pd.DataFrame({
+        "Date": [
+            "2026-01-01",
+            "2026-01-01",
+            "2026-01-02",
+            "2026-01-02",
+            "2026-01-03",
+            "2026-01-03",
+        ],
+        "Snapshot": [
+            "PRE_TRADE",
+            "POST_TRADE",
+            "PRE_TRADE",
+            "POST_TRADE",
+            "PRE_TRADE",
+            "POST_TRADE",
+        ],
+        "Cash": [
+            starting_capital,
+            starting_capital,
+            starting_capital,
+            starting_capital + 100,
+            starting_capital + 100,
+            starting_capital + 200,
+        ],
+        "TotalValue": [
+            starting_capital,
+            starting_capital,
+            starting_capital,
+            starting_capital + 100,
+            starting_capital + 100,
+            starting_capital + 200,
+        ],
+        "Holdings": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+        ],
+    })
+
+    # Save the portfolio CSV inside the bot's directory.
+    portfolio_data.to_csv(
+        bot_dir / "portfolio.csv",
+        index=False
+    )
 
 
 @pytest.mark.parametrize("bot_count", [3, 5, 10])
@@ -80,7 +124,7 @@ def test_discover_arbitrary_number_of_bots(
     # Redirect discovery to the temporary test directory.
     monkeypatch.setattr(
         analyser_main,
-        "BACKTESTER_RESULTS_DIR",
+        "RESULTS_DIR",
         results_dir
     )
 
@@ -118,7 +162,7 @@ def test_analysis_runs_are_saved_separately(
 
     monkeypatch.setattr(
         analyser_main,
-        "BACKTESTER_RESULTS_DIR",
+        "RESULTS_DIR",
         results_dir
     )
 
@@ -147,6 +191,8 @@ def test_analysis_runs_are_saved_separately(
         assert (run_dir / "daily_returns.csv").is_file()
         assert (run_dir / "drawdowns.csv").is_file()
         assert (run_dir / "run_metadata.json").is_file()
+        assert (run_dir / "portfolio_history.csv").is_file()
+        assert (run_dir / "holdings_changes.csv").is_file()
 
         # Check that all four charts were saved.
         plots_dir = run_dir / "plots"
@@ -156,6 +202,10 @@ def test_analysis_runs_are_saved_separately(
             "drawdown_comparison.png",
             "daily_returns_comparison.png",
             "strategy_comparison.png",
+            "cash_vs_invested.png",
+            "cash_allocation.png",
+            "holdings_count.png",
+            "holdings_activity.png",
         ]
 
         for chart_name in expected_charts:
@@ -171,9 +221,255 @@ def test_analysis_runs_are_saved_separately(
         assert len(metadata["bots_analysed"]) == 3
         assert metadata["status"] == "completed"
 
+        # Verify that complete bot metadata is preserved in the archive.
+        assert len(metadata["bot_details"]) == 3
+
+        for bot in metadata["bot_details"]:
+            assert "bot_id" in bot
+            assert "bot_name" in bot
+            assert "strategy" in bot
+
+        # Verify that the expected bot strategies were archived.
+        strategies = {
+            bot["strategy"] for bot in metadata["bot_details"]
+        }
+
+        assert strategies == {
+            "Test Strategy 1",
+            "Test Strategy 2",
+            "Test Strategy 3",
+        }
+
+
         # Verify that the comparison report contains all three bots.
         comparison = pd.read_csv(
             run_dir / "strategy_comparison.csv"
         )
 
         assert len(comparison) == 3
+
+        # Verify that daily portfolio history was saved for all bots.
+        portfolio_history = pd.read_csv(
+            run_dir / "portfolio_history.csv"
+        )
+
+        assert len(portfolio_history) == 9
+        assert "InvestedValue" in portfolio_history.columns
+        assert "CashAllocation" in portfolio_history.columns
+        assert "InvestedAllocation" in portfolio_history.columns
+        assert "HoldingsCount" in portfolio_history.columns
+
+        # The sample bots have no holdings, so this report should be empty
+        # but must still exist with its expected columns.
+        holdings_changes = pd.read_csv(
+            run_dir / "holdings_changes.csv"
+        )
+
+        assert holdings_changes.empty
+        assert "Ticker" in holdings_changes.columns
+        assert "QuantityChange" in holdings_changes.columns
+
+
+def test_discovery_rejects_missing_metadata(tmp_path, monkeypatch):
+    """
+    Verify that a bot without metadata.json is rejected.
+    """
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+
+    create_sample_bot(results_dir, "Bot_1", 100000)
+
+    # Remove metadata to simulate an incomplete bot export.
+    (results_dir / "Bot_1" / "metadata.json").unlink()
+
+    monkeypatch.setattr(
+        analyser_main,
+        "RESULTS_DIR",
+        results_dir
+    )
+
+    with pytest.raises(
+        FileNotFoundError,
+        match="missing metadata.json"
+    ):
+        analyser_main.discover_portfolios()
+
+
+def test_discovery_rejects_invalid_json(tmp_path, monkeypatch):
+    """
+    Verify that malformed metadata JSON is rejected.
+    """
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+
+    create_sample_bot(results_dir, "Bot_1", 100000)
+
+    # Replace valid metadata with deliberately invalid JSON.
+    metadata_path = results_dir / "Bot_1" / "metadata.json"
+    metadata_path.write_text(
+        '{"bot_id": 1, "bot_name": ',
+        encoding="utf-8"
+    )
+
+    monkeypatch.setattr(
+        analyser_main,
+        "RESULTS_DIR",
+        results_dir
+    )
+
+    with pytest.raises(ValueError, match="invalid metadata.json"):
+        analyser_main.discover_portfolios()
+
+
+def test_discovery_rejects_missing_metadata_fields(
+    tmp_path,
+    monkeypatch
+):
+    """
+    Verify that all mandatory metadata fields are required.
+    """
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+
+    create_sample_bot(results_dir, "Bot_1", 100000)
+
+    metadata_path = results_dir / "Bot_1" / "metadata.json"
+
+    # Remove the strategy field from otherwise valid metadata.
+    metadata = {
+        "bot_id": 1,
+        "bot_name": "Bot_1",
+    }
+
+    metadata_path.write_text(
+        json.dumps(metadata),
+        encoding="utf-8"
+    )
+
+    monkeypatch.setattr(
+        analyser_main,
+        "RESULTS_DIR",
+        results_dir
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="missing fields"
+    ):
+        analyser_main.discover_portfolios()
+
+
+def test_discovery_rejects_duplicate_bot_ids(
+    tmp_path,
+    monkeypatch
+):
+    """
+    Verify that two bots cannot share the same bot ID.
+    """
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+
+    create_sample_bot(results_dir, "Bot_1", 100000)
+    create_sample_bot(results_dir, "Bot_2", 200000)
+
+    # Assign Bot_1's ID to Bot_2 to create a duplicate.
+    metadata_path = results_dir / "Bot_2" / "metadata.json"
+
+    duplicate_metadata = {
+        "bot_id": 1,
+        "bot_name": "Bot_2",
+        "strategy": "Test Strategy 2",
+    }
+
+    metadata_path.write_text(
+        json.dumps(duplicate_metadata),
+        encoding="utf-8"
+    )
+
+    monkeypatch.setattr(
+        analyser_main,
+        "RESULTS_DIR",
+        results_dir
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Duplicate bot_id"
+    ):
+        analyser_main.discover_portfolios()
+
+
+def test_discovery_rejects_invalid_bot_id(
+    tmp_path,
+    monkeypatch
+):
+    """
+    Verify that boolean values cannot be used as bot IDs.
+    """
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+
+    create_sample_bot(results_dir, "Bot_1", 100000)
+
+    metadata_path = results_dir / "Bot_1" / "metadata.json"
+
+    invalid_metadata = {
+        "bot_id": True,
+        "bot_name": "Bot_1",
+        "strategy": "Test Strategy 1",
+    }
+
+    metadata_path.write_text(
+        json.dumps(invalid_metadata),
+        encoding="utf-8"
+    )
+
+    monkeypatch.setattr(
+        analyser_main,
+        "RESULTS_DIR",
+        results_dir
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="bot_id must be an integer"
+    ):
+        analyser_main.discover_portfolios()
+
+
+def test_discovery_rejects_empty_strategy(
+    tmp_path,
+    monkeypatch
+):
+    """
+    Verify that a strategy name cannot be empty.
+    """
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+
+    create_sample_bot(results_dir, "Bot_1", 100000)
+
+    metadata_path = results_dir / "Bot_1" / "metadata.json"
+
+    invalid_metadata = {
+        "bot_id": 1,
+        "bot_name": "Bot_1",
+        "strategy": "   ",
+    }
+
+    metadata_path.write_text(
+        json.dumps(invalid_metadata),
+        encoding="utf-8"
+    )
+
+    monkeypatch.setattr(
+        analyser_main,
+        "RESULTS_DIR",
+        results_dir
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="strategy must be a non-empty string"
+    ):
+        analyser_main.discover_portfolios()
