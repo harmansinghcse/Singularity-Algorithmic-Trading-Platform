@@ -32,6 +32,8 @@ public:
 
     void createTrade(Trade trade);
 
+    void cancelOrder(int Id);
+
     // find compateible orders
     Order *findCompatible(Order order);
 

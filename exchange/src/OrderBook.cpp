@@ -9,7 +9,10 @@ void OrderBook::addOrder(Order order)
 
         if (resting == nullptr)
         {
-            addRestOrder(order);
+            if (order.transactionType == TransactionType::LIMIT)
+                addRestOrder(order);
+
+            // MARKET order: discard remaining quantity.
             return;
         }
 
@@ -38,7 +41,7 @@ void OrderBook::updateIdIndex(int Id, std::list<Order>::iterator iterator)
 // update bestBuy for all shares present in the map
 void OrderBook::updateBestBuy(const std::string &symbol)
 {
-    float max = std::numeric_limits<int>::lowest();
+    float max = std::numeric_limits<float>::lowest();
     int id = -1;
     for (const Order &order : orders)
     {
@@ -62,7 +65,7 @@ void OrderBook::updateBestBuy(const std::string &symbol)
 void OrderBook::updateBestSell(const std::string &symbol)
 {
 
-    float min = std::numeric_limits<int>::max();
+    float min = std::numeric_limits<float>::max();
     int id = -1;
     for (const Order &order : orders)
     {
@@ -82,16 +85,21 @@ void OrderBook::updateBestSell(const std::string &symbol)
         BestSell.insert_or_assign(symbol, OrderReference(min, id));
 }
 
-// find compatible order
 Order *OrderBook::findCompatible(Order order)
 {
     if (order.orderType == OrderType::SELL)
     {
         auto best = BestBuy.find(order.shareSymbol);
-        if (best == BestBuy.end() || best->second.price < order.price)
+
+        if (best == BestBuy.end())
+            return nullptr;
+
+        if (order.transactionType == TransactionType::LIMIT &&
+            best->second.price < order.price)
             return nullptr;
 
         auto it = OrderIdIndex.find(best->second.Id);
+
         if (it == OrderIdIndex.end())
             return nullptr;
 
@@ -100,14 +108,20 @@ Order *OrderBook::findCompatible(Order order)
     else
     {
         auto best = BestSell.find(order.shareSymbol);
-        if (best == BestSell.end() || best->second.price > order.price)
+
+        if (best == BestSell.end())
             return nullptr;
 
-        auto it = OrderIdIndex.find(BestSell.at(order.shareSymbol).Id);
+        if (order.transactionType == TransactionType::LIMIT &&
+            best->second.price > order.price)
+            return nullptr;
+
+        auto it = OrderIdIndex.find(best->second.Id);
+
         if (it == OrderIdIndex.end())
             return nullptr;
 
-        return &(*(it->second));
+        return &(*it->second);
     }
 }
 
@@ -171,7 +185,7 @@ void OrderBook::execute(Order &resting, Order &incoming)
         {
             std::string symbol = incoming.shareSymbol;
 
-            createTrade(Trade(resting.orderId, incoming.orderId, resting.amount, resting.price, resting.shareSymbol));
+            createTrade(Trade(incoming.orderId, resting.orderId, resting.amount, resting.price, resting.shareSymbol));
             incoming.amount -= resting.amount;
             resting.amount = 0;
             orders.erase(OrderIdIndex[resting.orderId]);
@@ -206,4 +220,37 @@ void OrderBook::displayTrades() const
     }
 
     std::cout << "=====================================\n";
+}
+
+// cancel the orders
+void OrderBook::cancelOrder(int orderId)
+{
+    auto it = OrderIdIndex.find(orderId);
+
+    // Order doesn't exist
+    if (it == OrderIdIndex.end())
+    {
+        std::cout << "CANCEL FAILED: Order ID "
+                  << orderId << " not found.\n";
+        return;
+    }
+
+    auto orderIt = it->second;
+
+    std::string symbol = orderIt->shareSymbol;
+    OrderType type = orderIt->orderType;
+
+    // Remove from main storage
+    orders.erase(orderIt);
+
+    // Remove from ID index
+    OrderIdIndex.erase(it);
+
+    // Update best price
+    if (type == OrderType::BUY)
+        updateBestBuy(symbol);
+    else
+        updateBestSell(symbol);
+
+    std::cout << "ORDER CANCELLED: " << orderId << '\n';
 }
