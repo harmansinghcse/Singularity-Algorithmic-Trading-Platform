@@ -1,0 +1,3 @@
+# Generated timestamped analysis runs are retained locally, not committed.
+*
+!.gitignore
